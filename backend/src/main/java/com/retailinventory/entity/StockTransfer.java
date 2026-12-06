@@ -7,6 +7,7 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
@@ -19,7 +20,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "stock_transfers")
+@Table(name = "stock_transfers", indexes = {
+    @Index(name = "idx_transfers_status", columnList = "status")
+})
 @Getter
 @Setter
 public class StockTransfer extends BaseEntity {

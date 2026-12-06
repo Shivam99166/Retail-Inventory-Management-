@@ -967,6 +967,32 @@ ALTER TABLE ONLY public.orders
 
 
 --
+-- Performance Indexes
+--
+
+CREATE INDEX IF NOT EXISTS idx_users_role ON public.users USING btree (role);
+CREATE INDEX IF NOT EXISTS idx_products_active ON public.products USING btree (active);
+CREATE INDEX IF NOT EXISTS idx_products_category ON public.products USING btree (category_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_product ON public.inventory USING btree (product_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_warehouse ON public.inventory USING btree (warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_inventory_stock ON public.inventory USING btree (available_stock);
+CREATE INDEX IF NOT EXISTS idx_orders_customer ON public.orders USING btree (customer_id);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON public.orders USING btree (status);
+CREATE INDEX IF NOT EXISTS idx_orders_order_date ON public.orders USING btree (order_date);
+CREATE INDEX IF NOT EXISTS idx_order_items_order ON public.order_items USING btree (order_id);
+CREATE INDEX IF NOT EXISTS idx_order_items_product ON public.order_items USING btree (product_id);
+CREATE INDEX IF NOT EXISTS idx_po_status ON public.purchase_orders USING btree (status);
+CREATE INDEX IF NOT EXISTS idx_po_supplier ON public.purchase_orders USING btree (supplier_id);
+CREATE INDEX IF NOT EXISTS idx_po_warehouse ON public.purchase_orders USING btree (warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_transfers_status ON public.stock_transfers USING btree (status);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_date ON public.stock_transactions USING btree (transaction_date);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_product ON public.stock_transactions USING btree (product_id);
+CREATE INDEX IF NOT EXISTS idx_stock_tx_warehouse ON public.stock_transactions USING btree (warehouse_id);
+CREATE INDEX IF NOT EXISTS idx_prt_token_hash ON public.password_reset_tokens USING btree (token_hash);
+CREATE INDEX IF NOT EXISTS idx_prt_user_id ON public.password_reset_tokens USING btree (user_id);
+
+
+--
 -- PostgreSQL database dump complete
 --
 

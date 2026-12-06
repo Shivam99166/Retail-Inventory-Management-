@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 import authService from '../../services/authService';
@@ -29,6 +29,18 @@ function Login() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
+
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const timer = setTimeout(() => {
+      setIsSlowRequest(true);
+    }, 3500);
+    return () => {
+      clearTimeout(timer);
+      setIsSlowRequest(false);
+    };
+  }, [isSubmitting]);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -113,8 +125,15 @@ function Login() {
         msg.toLowerCase().includes('bad credentials')
       ) {
         setError('Invalid email or password. Please verify your credentials and try again.');
-      } else if (msg.toLowerCase().includes('network') || msg.toLowerCase().includes('failed to fetch')) {
-        setError('Unable to reach the server. Please check your network connection or verify that the backend service is running.');
+      } else if (
+        msg.toLowerCase().includes('network') ||
+        msg.toLowerCase().includes('failed to fetch') ||
+        msg.toLowerCase().includes('timed out') ||
+        msg.toLowerCase().includes('starting up')
+      ) {
+        setError(msg.toLowerCase().includes('timed out') || msg.toLowerCase().includes('starting up')
+          ? msg
+          : 'Unable to reach the server. If the free-tier backend is waking up from sleep, please try again in a few seconds.');
       } else {
         setError(msg || 'Sign in failed. Please check your credentials and try again.');
       }
@@ -439,6 +458,15 @@ function Login() {
           </div>
 
           {/* Feedback Alerts */}
+          {isSubmitting && isSlowRequest && (
+            <div className="auth-alert-info" role="status">
+              <span className="auth-spinner" style={{ borderColor: 'rgba(29, 78, 216, 0.25)', borderTopColor: '#1d4ed8', flexShrink: 0, marginTop: 2 }} aria-hidden="true"></span>
+              <div>
+                Waking up the backend server from idle sleep (free hosting tier). The first request may take 15–45 seconds—please hold on.
+              </div>
+            </div>
+          )}
+
           {error && (
             <div className="auth-alert-error" role="alert">
               <svg className="auth-alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">

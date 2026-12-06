@@ -25,6 +25,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 @Service
@@ -64,10 +65,7 @@ public class OrderService {
             Product product = productService.getProductEntity(itemReq.getProductId());
             
             // Validate if total network stock is sufficient before even placing pending order
-            int totalStock = inventoryRepository.findAll().stream()
-                    .filter(inv -> inv.getProduct().getId().equals(product.getId()))
-                    .mapToInt(inv -> inv.getAvailableStock())
-                    .sum();
+            int totalStock = Optional.ofNullable(inventoryRepository.sumAvailableStockByProductId(product.getId())).orElse(0);
                     
             if (totalStock < itemReq.getQuantity()) {
                 throw new BusinessException("Insufficient stock across all warehouses for product: " + product.getName());
@@ -89,11 +87,12 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getUserOrders(String email) {
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-                
-        return orderRepository.findAll().stream()
-                .filter(o -> o.getCustomer().getId().equals(user.getId()))
+        String normalizedEmail = email != null ? email.toLowerCase().trim() : "";
+        List<Order> orders = orderRepository.findByCustomerEmailWithDetails(normalizedEmail);
+        if (orders.isEmpty() && !userRepository.existsByEmail(normalizedEmail)) {
+            throw new ResourceNotFoundException("User not found");
+        }
+        return orders.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -111,7 +110,7 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public List<OrderResponse> getAllOrders() {
-        return orderRepository.findAll().stream()
+        return orderRepository.findAllWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -125,9 +124,7 @@ public class OrderService {
 
         // Deduct Stock
         for (OrderItem item : order.getItems()) {
-            List<Inventory> inventories = inventoryRepository.findAll().stream()
-                    .filter(inv -> inv.getProduct().getId().equals(item.getProduct().getId()) && inv.getAvailableStock() > 0)
-                    .collect(Collectors.toList());
+            List<Inventory> inventories = inventoryRepository.findAvailableByProductIdWithWarehouse(item.getProduct().getId());
 
             int remainingToDeduct = item.getQuantity();
 
@@ -189,8 +186,7 @@ public class OrderService {
             for (OrderItem item : order.getItems()) {
                 // Find ANY warehouse holding this product to return the stock. 
                 // In a perfect system we return to the exact warehouse, but this is a simplified fallback.
-                Inventory inv = inventoryRepository.findAll().stream()
-                        .filter(i -> i.getProduct().getId().equals(item.getProduct().getId()))
+                Inventory inv = inventoryRepository.findByProductIdWithWarehouse(item.getProduct().getId()).stream()
                         .findFirst()
                         .orElseThrow(() -> new BusinessException("No warehouse found to return cancelled stock"));
 
@@ -214,7 +210,7 @@ public class OrderService {
     }
 
     private Order getOrderEntity(Long id) {
-        return orderRepository.findById(Objects.requireNonNull(id))
+        return orderRepository.findByIdWithDetails(Objects.requireNonNull(id))
                 .orElseThrow(() -> new ResourceNotFoundException("Order", id));
     }
 

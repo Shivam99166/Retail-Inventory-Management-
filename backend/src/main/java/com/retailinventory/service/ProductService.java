@@ -52,20 +52,24 @@ public class ProductService {
 
     @Transactional(readOnly = true)
     public List<ProductResponse> getAllProducts(boolean activeOnly) {
-        return productRepository.findAll().stream()
-                .filter(p -> !activeOnly || p.isActive())
+        List<Product> products = activeOnly
+                ? productRepository.findAllActiveWithCategory()
+                : productRepository.findAllWithCategory();
+        return products.stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public ProductResponse getProduct(Long id) {
-        return mapToResponse(getProductEntity(id));
+        Product product = productRepository.findByIdWithCategory(Objects.requireNonNull(id))
+                .orElseThrow(() -> new ResourceNotFoundException("Product", id));
+        return mapToResponse(product);
     }
     
     @Transactional(readOnly = true)
     public Product getProductEntity(Long id) {
-        return productRepository.findById(Objects.requireNonNull(id))
+        return productRepository.findByIdWithCategory(Objects.requireNonNull(id))
                 .orElseThrow(() -> new ResourceNotFoundException("Product", id));
     }
 

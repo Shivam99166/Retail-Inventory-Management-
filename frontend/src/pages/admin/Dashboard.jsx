@@ -1,64 +1,96 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import {
-  Package, Boxes, AlertTriangle, Clock, ClipboardList, Warehouse
+  Package, Boxes, AlertTriangle, Clock, ClipboardList, Warehouse, RefreshCw
 } from 'lucide-react';
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   PieChart, Pie, Cell, Legend
 } from 'recharts';
 import StatCard from '../../components/admin/StatCard';
+import Button from '../../components/common/Button';
 import reportService from '../../services/reportService';
-import inventoryService from '../../services/inventoryService';
 
 const COLORS = ['#2563eb', '#16a34a', '#d97706', '#dc2626', '#0891b2', '#6b7280'];
 
 function Dashboard() {
   const [summary, setSummary] = useState(null);
-  const [inventory, setInventory] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSlowLoad, setIsSlowLoad] = useState(false);
+  const [error, setError] = useState('');
+  const [refreshTick, setRefreshTick] = useState(0);
 
   useEffect(() => {
-    const fetchData = async () => {
+    let cancelled = false;
+    (async () => {
       try {
-        const [rptRes, invRes] = await Promise.allSettled([
-          reportService.getDashboardSummary(),
-          inventoryService.getInventory(),
-        ]);
-        if (rptRes.status === 'fulfilled') {
-          const d = rptRes.value?.data ?? rptRes.value;
-          setSummary(d);
+        const res = await reportService.getDashboardSummary();
+        if (cancelled) return;
+        const d = res?.data ?? res;
+        setSummary(d || null);
+        setError('');
+      } catch (err) {
+        if (!cancelled) {
+          setError(err?.message || 'Unable to load dashboard metrics. Please try again.');
         }
-        if (invRes.status === 'fulfilled') {
-          const list = invRes.value?.data ?? invRes.value ?? [];
-          setInventory(Array.isArray(list) ? list : []);
-        }
-      } catch {
-        // silently fail — StatCards will show 0
       } finally {
-        setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          setIsSlowLoad(false);
+        }
       }
+    })();
+    return () => {
+      cancelled = true;
     };
-    fetchData();
-  }, []);
+  }, [refreshTick]);
 
-  // Derive category breakdown from real inventory
-  const categoryData = inventory.reduce((acc, item) => {
-    const cat = item.category || item.product?.category || 'Uncategorised';
-    const existing = acc.find(e => e.name === cat);
-    const qty = item.availableStock ?? item.available_stock ?? 0;
-    if (existing) existing.value += qty;
-    else acc.push({ name: cat, value: qty });
-    return acc;
-  }, []);
+  const handleRetry = () => {
+    setLoading(true);
+    setError('');
+    setIsSlowLoad(false);
+    setRefreshTick((t) => t + 1);
+  };
+
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => {
+      setIsSlowLoad(true);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
+  const categoryData = useMemo(() => {
+    const list = summary?.categoryInventory;
+    if (!Array.isArray(list)) return [];
+    return list.filter(entry => entry && Number(entry.value) > 0);
+  }, [summary]);
 
   // Month labels for trend chart (structural — no fake numbers)
   const salesData = summary?.monthlySales ?? [];
 
   return (
     <div className="flex flex-col gap-xl">
+      {loading && isSlowLoad && (
+        <div className="auth-alert-info" role="status" style={{ marginBottom: 0 }}>
+          <span className="auth-spinner" style={{ borderColor: 'rgba(29, 78, 216, 0.25)', borderTopColor: '#1d4ed8', flexShrink: 0, marginTop: 2 }} aria-hidden="true"></span>
+          <div>
+            Loading dashboard analytics… The backend or cloud database may be waking from idle sleep, which can take a few extra seconds on the first request.
+          </div>
+        </div>
+      )}
+
+      {error && !loading && (
+        <div className="auth-alert-error flex items-center justify-between" role="alert" style={{ marginBottom: 0 }}>
+          <span>{error}</span>
+          <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} onClick={handleRetry}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-3">
         <StatCard title="Total Products" value={loading ? '…' : (summary?.totalProducts ?? 0)} icon={Package} color="blue" />
-        <StatCard title="Total Inventory" value={loading ? '…' : (summary?.totalInventoryUnits ?? inventory.reduce((s, i) => s + (i.availableStock ?? 0), 0))} icon={Boxes} color="green" />
+        <StatCard title="Total Inventory" value={loading ? '…' : (summary?.totalInventoryUnits ?? 0)} icon={Boxes} color="green" />
         <StatCard title="Low Stock Items" value={loading ? '…' : (summary?.lowStockItems ?? 0)} icon={AlertTriangle} color="red" />
         <StatCard title="Pending Orders" value={loading ? '…' : (summary?.pendingOrders ?? 0)} icon={Clock} color="orange" />
         <StatCard title="Purchase Orders" value={loading ? '…' : (summary?.totalPurchaseOrders ?? 0)} icon={ClipboardList} color="cyan" />
@@ -66,7 +98,7 @@ function Dashboard() {
       </div>
 
       <div className="grid grid-2">
-        {/* Monthly sales trend — only rendered when real data exists */}
+        {/* Category inventory distribution */}
         <div className="card">
           <div className="card-header">
             <h3>Inventory by Category</h3>
@@ -85,7 +117,7 @@ function Dashboard() {
                     dataKey="value"
                   >
                     {categoryData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      <Cell key={`cell-${entry.name || index}`} fill={COLORS[index % COLORS.length]} />
                     ))}
                   </Pie>
                   <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #e2e5ec' }} />

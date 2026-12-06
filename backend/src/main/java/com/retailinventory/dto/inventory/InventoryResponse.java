@@ -17,9 +17,16 @@ public class InventoryResponse {
     private Integer availableStock;
     private Integer reorderLevel;
     private String stockStatus; // IN_STOCK, LOW_STOCK, OUT_OF_STOCK
+    private String categoryName;
 
     public InventoryResponse(Long id, Long productId, String productName, String sku, Long warehouseId,
                              String warehouseName, Integer availableStock, Integer reorderLevel, String stockStatus) {
+        this(id, productId, productName, sku, warehouseId, warehouseName, availableStock, reorderLevel, stockStatus, null);
+    }
+
+    public InventoryResponse(Long id, Long productId, String productName, String sku, Long warehouseId,
+                             String warehouseName, Integer availableStock, Integer reorderLevel,
+                             String stockStatus, String categoryName) {
         this.id = id;
         this.productId = productId;
         this.productName = productName;
@@ -29,5 +36,6 @@ public class InventoryResponse {
         this.availableStock = availableStock;
         this.reorderLevel = reorderLevel;
         this.stockStatus = stockStatus;
+        this.categoryName = categoryName;
     }
 }

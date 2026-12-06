@@ -161,7 +161,7 @@ public class StockTransferService {
 
     @Transactional(readOnly = true)
     public List<StockTransferResponse> getAllTransfers() {
-        return stockTransferRepository.findAll().stream()
+        return stockTransferRepository.findAllWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }

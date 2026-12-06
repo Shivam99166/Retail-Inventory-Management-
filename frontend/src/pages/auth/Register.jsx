@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import useAuth from '../../hooks/useAuth';
 
@@ -13,6 +13,18 @@ function Register() {
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
+
+  useEffect(() => {
+    if (!isSubmitting) return;
+    const timer = setTimeout(() => {
+      setIsSlowRequest(true);
+    }, 3500);
+    return () => {
+      clearTimeout(timer);
+      setIsSlowRequest(false);
+    };
+  }, [isSubmitting]);
 
   const { register } = useAuth();
   const navigate = useNavigate();
@@ -95,6 +107,16 @@ function Register() {
         <p className="auth-subtitle" style={{ marginBottom: '1.25rem' }}>
           Register to browse inventory, order items, and track live deliveries.
         </p>
+
+        {/* Slow Cold-Start Notice */}
+        {isSubmitting && isSlowRequest && (
+          <div className="auth-alert-info" role="status">
+            <span className="auth-spinner" style={{ borderColor: 'rgba(29, 78, 216, 0.25)', borderTopColor: '#1d4ed8', flexShrink: 0, marginTop: 2 }} aria-hidden="true"></span>
+            <div>
+              Waking up the backend server from idle sleep (free hosting tier). The first request may take 15–45 seconds—please hold on.
+            </div>
+          </div>
+        )}
 
         {/* Success Alert */}
         {successMsg && (

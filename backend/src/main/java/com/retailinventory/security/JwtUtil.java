@@ -33,6 +33,8 @@ public class JwtUtil {
     @Value("${jwt.expiration:86400000}")
     private long expiration;
 
+    private Key signingKey;
+
     private final Environment environment;
 
     public JwtUtil(Environment environment) {
@@ -64,12 +66,17 @@ public class JwtUtil {
             }
             log.warn("Configured JWT_SECRET is shorter than 32 characters (256 bits). Overriding with standard dev key for safety.");
             this.secret = DEV_FALLBACK_SECRET;
+            keyBytes = this.secret.getBytes(StandardCharsets.UTF_8);
         }
+
+        this.signingKey = Keys.hmacShaKeyFor(keyBytes);
     }
 
     private Key getSigningKey() {
-        byte[] keyBytes = secret.getBytes(StandardCharsets.UTF_8);
-        return Keys.hmacShaKeyFor(keyBytes);
+        if (signingKey == null) {
+            signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        }
+        return signingKey;
     }
 
     public String generateToken(String email, String role) {

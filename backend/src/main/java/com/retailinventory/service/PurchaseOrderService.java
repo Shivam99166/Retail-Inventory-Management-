@@ -150,7 +150,7 @@ public class PurchaseOrderService {
 
     @Transactional(readOnly = true)
     public List<PurchaseOrderResponse> getAllPurchaseOrders() {
-        return purchaseOrderRepository.findAll().stream()
+        return purchaseOrderRepository.findAllWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -162,7 +162,7 @@ public class PurchaseOrderService {
 
     @Transactional(readOnly = true)
     public PurchaseOrder getPurchaseOrderEntity(Long id) {
-        return purchaseOrderRepository.findById(Objects.requireNonNull(id))
+        return purchaseOrderRepository.findByIdWithDetails(Objects.requireNonNull(id))
                 .orElseThrow(() -> new ResourceNotFoundException("Purchase Order", id));
     }
 

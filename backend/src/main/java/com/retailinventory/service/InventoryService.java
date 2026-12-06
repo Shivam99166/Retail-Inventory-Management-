@@ -20,23 +20,21 @@ public class InventoryService {
 
     @Transactional(readOnly = true)
     public List<InventoryResponse> getAllInventory() {
-        return inventoryRepository.findAll().stream()
+        return inventoryRepository.findAllWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<InventoryResponse> getLowStockInventory() {
-        return inventoryRepository.findAll().stream()
-                .filter(inv -> inv.getAvailableStock() > 0 && inv.getAvailableStock() <= inv.getProduct().getReorderLevel())
+        return inventoryRepository.findLowStockWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public List<InventoryResponse> getOutStockInventory() {
-        return inventoryRepository.findAll().stream()
-                .filter(inv -> inv.getAvailableStock() <= 0)
+        return inventoryRepository.findOutOfStockWithDetails().stream()
                 .map(this::mapToResponse)
                 .collect(Collectors.toList());
     }
@@ -52,6 +50,10 @@ public class InventoryService {
             status = "LOW_STOCK";
         }
 
+        String categoryName = inventory.getProduct().getCategory() != null
+                ? inventory.getProduct().getCategory().getName()
+                : null;
+
         return new InventoryResponse(
                 inventory.getId(),
                 inventory.getProduct().getId(),
@@ -61,7 +63,8 @@ public class InventoryService {
                 inventory.getWarehouse().getName(),
                 stock,
                 reorder,
-                status
+                status,
+                categoryName
         );
     }
 }
